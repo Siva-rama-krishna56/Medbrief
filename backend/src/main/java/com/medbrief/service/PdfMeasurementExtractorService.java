@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -15,28 +17,16 @@ import java.util.regex.Pattern;
 @Service
 public class PdfMeasurementExtractorService {
 
-    // Pattern 1: "TestName  Value  Unit  Min - Max"  (spaces)
-    private static final Pattern PATTERN_SPACE = Pattern.compile(
-        "^(?<name>[A-Za-z][A-Za-z\\s]{1,40}?)\\s{2,}(?<value>[\\d.,]+)\\s*(?<unit>[A-Za-z/%µ\\.]+)?\\s*(?<min>[\\d.,]+)\\s*[-–]\\s*(?<max>[\\d.,]+)\\s*$",
-        Pattern.MULTILINE
-    );
+    private static final Pattern DATE_PATTERN_1 = Pattern.compile("(\\d{1,2})[-/](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-/](\\d{4})");
+    private static final Pattern DATE_PATTERN_2 = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})");
+    private static final Pattern DATE_PATTERN_3 = Pattern.compile("(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})");
 
-    // Pattern 2: "TestName: Value Unit (Min-Max)" or "TestName: Value Unit Min-Max"
-    private static final Pattern PATTERN_COLON = Pattern.compile(
-        "^(?<name>[A-Za-z][A-Za-z\\s]{1,40}?)\\s*:\\s*(?<value>[\\d.,]+)\\s*(?<unit>[A-Za-z/%µ\\.]+)?\\s*[\\(\\[]?\\s*(?<min>[\\d.,]+)\\s*[-–]\\s*(?<max>[\\d.,]+)\\s*[\\)\\]]?\\s*$",
-        Pattern.MULTILINE
-    );
+    private static final Pattern LINE_PATTERN = Pattern.compile("^(.+?)\\s+([\\d.,]+)\\s+(.+)$");
 
-    // Pattern 3: "TestName  Value  Unit" (no range)
-    private static final Pattern PATTERN_NO_RANGE = Pattern.compile(
-        "^(?<name>[A-Za-z][A-Za-z\\s]{1,40}?)\\s{2,}(?<value>[\\d.,]+)\\s*(?<unit>[A-Za-z/%µ\\.]+)?\\s*$",
-        Pattern.MULTILINE
-    );
-
-    // Date pattern
-    private static final Pattern DATE_PATTERN = Pattern.compile(
-        "(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})|(\\d{4}-\\d{2}-\\d{2})"
-    );
+    private static final Pattern RANGE_MIN_MAX = Pattern.compile("([\\d.,]+)\\s*[\\u2013\\u2014\\u2212\\-–—]\\s*([\\d.,]+)");
+    private static final Pattern RANGE_LESS_THAN = Pattern.compile("[<≤]\\s*([\\d.,]+)");
+    private static final Pattern RANGE_GREATER_THAN = Pattern.compile("[>≥]\\s*([\\d.,]+)");
+    private static final Pattern RANGE_GREATER_EQUAL = Pattern.compile("[≥?]\\s*([\\d.,]+)");
 
     public static class ExtractedMeasurement {
         public String testName;
@@ -73,6 +63,8 @@ public class PdfMeasurementExtractorService {
             line = line.trim();
             if (line.isEmpty()) continue;
 
+            if (isHeaderOrFooter(line)) continue;
+
             ExtractedMeasurement m = tryParse(line, detectedDate);
             if (m != null) {
                 results.add(m);
@@ -92,81 +84,159 @@ public class PdfMeasurementExtractorService {
     }
 
     private LocalDate detectDate(String text) {
-        Matcher m = DATE_PATTERN.matcher(text);
+        // Prefer "Reported:" date
+        Pattern reportedPattern = Pattern.compile("Reported:\\s*(\\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{4})");
+        Matcher m = reportedPattern.matcher(text);
         if (m.find()) {
-            String dateStr = m.group();
             try {
-                if (dateStr.contains("-") && dateStr.length() == 10) {
-                    return LocalDate.parse(dateStr);
-                }
-                // Try dd/MM/yyyy or MM/dd/yyyy
-                String[] parts = dateStr.split("[/-]");
-                if (parts.length == 3) {
-                    int a = Integer.parseInt(parts[0]);
-                    int b = Integer.parseInt(parts[1]);
-                    int c = Integer.parseInt(parts[2]);
-                    if (c < 100) c += 2000;
-                    if (a > 12) {
-                        // dd/MM/yyyy
-                        return LocalDate.of(c, b, a);
-                    } else {
-                        // MM/dd/yyyy
-                        return LocalDate.of(c, a, b);
-                    }
-                }
-            } catch (Exception ignored) {
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d-MMM-yyyy");
+                return LocalDate.parse(m.group(1) + "-" + m.group(2) + "-" + m.group(3), formatter);
+            } catch (DateTimeParseException ignored) {
             }
         }
+
+        // Try "Collected:" date
+        Pattern collectedPattern = Pattern.compile("Collected:\\s*(\\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{4})");
+        m = collectedPattern.matcher(text);
+        if (m.find()) {
+            try {
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d-MMM-yyyy");
+                return LocalDate.parse(m.group(1) + "-" + m.group(2) + "-" + m.group(3), formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
+        // Try "Received:" date
+        Pattern receivedPattern = Pattern.compile("Received:\\s*(\\d{1,2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\\d{4})");
+        m = receivedPattern.matcher(text);
+        if (m.find()) {
+            try {
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d-MMM-yyyy");
+                return LocalDate.parse(m.group(1) + "-" + m.group(2) + "-" + m.group(3), formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
+        // Fallback: try any date pattern (but skip DOB line)
+        String textWithoutDob = text.replaceAll("DOB\\s*/\\s*Age\\s*/\\s*Sex:.*", "");
+        m = DATE_PATTERN_1.matcher(textWithoutDob);
+        if (m.find()) {
+            try {
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("d-MMM-yyyy");
+                return LocalDate.parse(m.group(1) + "-" + m.group(2) + "-" + m.group(3), formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
         return LocalDate.now();
     }
 
+    private boolean isHeaderOrFooter(String line) {
+        String lower = line.toLowerCase();
+        if (lower.contains("test parameter") || lower.contains("result unit") ||
+            lower.contains("reference range") || lower.contains("flag") ||
+            lower.contains("synthetic test data") || lower.contains("apex diagnostic") ||
+            lower.contains("patient name") || lower.contains("patient id") ||
+            lower.contains("ordering physician") || lower.contains("collected:") ||
+            lower.contains("received:") || lower.contains("reported:") ||
+            lower.contains("verified & signed") || lower.contains("end of synthetic") ||
+            lower.contains("page 1 of") || lower.contains("critical alert:") ||
+            lower.contains("anemia indicator:") || lower.contains("lipid status:") ||
+            lower.contains("clinical notes") || lower.contains("interpretation")) {
+            return true;
+        }
+        if (line.matches("^\\d+\\.\\s+[A-Z].*")) {
+            return true;
+        }
+        if (line.matches("^[\\d\\s.,]+$")) {
+            return true;
+        }
+        // Skip lines starting with "Critical", "Anemia", "Lipid"
+        if (lower.startsWith("critical") || lower.startsWith("anemia") || lower.startsWith("lipid")) {
+            return true;
+        }
+        return false;
+    }
+
     private ExtractedMeasurement tryParse(String line, LocalDate detectedDate) {
-        // Try pattern with range (colon)
-        Matcher m = PATTERN_COLON.matcher(line);
-        if (m.matches()) {
-            return buildMeasurement(m, detectedDate);
+        Matcher lineMatcher = LINE_PATTERN.matcher(line);
+        if (!lineMatcher.matches()) {
+            return null;
         }
 
-        // Try pattern with range (spaces)
-        m = PATTERN_SPACE.matcher(line);
-        if (m.matches()) {
-            return buildMeasurement(m, detectedDate);
+        String name = lineMatcher.group(1).trim();
+        String value = lineMatcher.group(2).trim();
+        String rest = lineMatcher.group(3).trim();
+
+        if (name.length() < 2 || name.matches("^\\d+$")) {
+            return null;
         }
 
-        // Try pattern without range
-        m = PATTERN_NO_RANGE.matcher(line);
-        if (m.matches()) {
-            String name = m.group("name").trim();
-            String value = m.group("value").trim();
-            String unit = m.group("unit");
-            // Only accept if name looks like a lab test (at least 2 chars, not a number)
-            if (name.length() >= 2 && !name.matches("\\d+")) {
-                return new ExtractedMeasurement(
-                    name, value,
-                    unit != null ? unit.trim() : null,
-                    null, null, detectedDate
-                );
+        String lowerName = name.toLowerCase();
+        if (lowerName.equals("report") || lowerName.equals("patient") ||
+            lowerName.equals("test") || lowerName.equals("result") ||
+            lowerName.equals("unit") || lowerName.equals("reference") ||
+            lowerName.equals("range") || lowerName.equals("flag") ||
+            lowerName.equals("status") || lowerName.equals("normal") ||
+            lowerName.equals("high") || lowerName.equals("low")) {
+            return null;
+        }
+
+        String[] tokens = rest.split("\\s+");
+        if (tokens.length == 0) {
+            return null;
+        }
+
+        String unit = tokens[0];
+        if (unit.matches("^[\\d.,]+$") || unit.startsWith("<") || unit.startsWith(">") ||
+            unit.startsWith("?") || unit.startsWith("≥") || unit.startsWith("≤") ||
+            unit.startsWith("≥") || unit.startsWith("≤")) {
+            unit = null;
+        }
+
+        List<String> rangeTokens = new ArrayList<>();
+        int startIdx = (unit == null) ? 0 : 1;
+        for (int i = startIdx; i < tokens.length; i++) {
+            String tok = tokens[i];
+            if (tok.equalsIgnoreCase("Normal") || tok.equalsIgnoreCase("Low") ||
+                tok.equalsIgnoreCase("High") || tok.equalsIgnoreCase("HH") ||
+                tok.equalsIgnoreCase("H") || tok.equalsIgnoreCase("L") ||
+                tok.startsWith("(")) {
+                break;
+            }
+            rangeTokens.add(tok);
+        }
+
+        String rangeStr = String.join(" ", rangeTokens);
+
+        String refMin = null;
+        String refMax = null;
+
+        Matcher rangeMatcher = RANGE_LESS_THAN.matcher(rangeStr);
+        if (rangeMatcher.find()) {
+            refMax = rangeMatcher.group(1);
+        } else {
+            rangeMatcher = RANGE_GREATER_THAN.matcher(rangeStr);
+            if (rangeMatcher.find()) {
+                refMin = rangeMatcher.group(1);
+            } else {
+                rangeMatcher = RANGE_GREATER_EQUAL.matcher(rangeStr);
+                if (rangeMatcher.find()) {
+                    refMin = rangeMatcher.group(1);
+                } else {
+                    rangeMatcher = RANGE_MIN_MAX.matcher(rangeStr);
+                    if (rangeMatcher.find()) {
+                        refMin = rangeMatcher.group(1);
+                        refMax = rangeMatcher.group(2);
+                    }
+                }
             }
         }
 
-        return null;
-    }
-
-    private ExtractedMeasurement buildMeasurement(Matcher m, LocalDate detectedDate) {
-        String name = m.group("name").trim();
-        String value = m.group("value").trim();
-        String unit = m.group("unit");
-        String min = m.group("min");
-        String max = m.group("max");
-
-        if (name.length() < 2) return null;
-
         return new ExtractedMeasurement(
             name, value,
-            unit != null ? unit.trim() : null,
-            min != null ? min.trim() : null,
-            max != null ? max.trim() : null,
-            detectedDate
+            (unit != null && !unit.isBlank()) ? unit : null,
+            refMin, refMax, detectedDate
         );
     }
 }
