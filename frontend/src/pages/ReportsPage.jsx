@@ -44,8 +44,6 @@ export default function ReportsPage() {
   const [mTestDate, setMTestDate] = useState('');
   const [addingMeasurement, setAddingMeasurement] = useState(false);
 
-  // visit validation errors
-  const [vErrors, setVErrors] = useState({});
   // visits
   const [visits, setVisits] = useState([]);
   const [vVisitDate, setVVisitDate] = useState('');
@@ -56,6 +54,13 @@ export default function ReportsPage() {
   const [vNextVisitDate, setVNextVisitDate] = useState('');
   const [vSummaryText, setVSummaryText] = useState('');
   const [addingVisit, setAddingVisit] = useState(false);
+  const [vErrors, setVErrors] = useState({});
+
+  // extracted measurements
+  const [extracted, setExtracted] = useState([]);
+  const [showExtractModal, setShowExtractModal] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [savingExtracted, setSavingExtracted] = useState(false);
 
   useEffect(() => {
     loadReports();
@@ -176,12 +181,61 @@ export default function ReportsPage() {
       setVRecommendations('');
       setVNextVisitDate('');
       setVSummaryText('');
+      setVErrors({});
       await loadVisits(selectedReportId);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to add visit summary');
     } finally {
       setAddingVisit(false);
     }
+  };
+
+  const handleExtract = async () => {
+    if (!selectedReportId) return;
+    setExtracting(true);
+    setError('');
+    try {
+      const res = await api.post(`/reports/${selectedReportId}/extract-measurements`);
+      const items = (res.data || []).map((m, idx) => ({ ...m, _checked: true, _key: idx }));
+      setExtracted(items);
+      setShowExtractModal(true);
+      if (items.length === 0) {
+        setError('No measurements could be extracted from this PDF. You can still add them manually.');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to extract measurements from PDF');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleSaveExtracted = async () => {
+    if (!selectedReportId) return;
+    const selected = extracted.filter((m) => m._checked);
+    if (selected.length === 0) {
+      setError('Please select at least one measurement to save.');
+      return;
+    }
+    setSavingExtracted(true);
+    setError('');
+    try {
+      await api.post(`/reports/${selectedReportId}/measurements/bulk`, selected.map(({ _checked, _key, ...m }) => m));
+      setShowExtractModal(false);
+      setExtracted([]);
+      await loadMeasurements(selectedReportId);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to save extracted measurements');
+    } finally {
+      setSavingExtracted(false);
+    }
+  };
+
+  const updateExtracted = (idx, field, value) => {
+    setExtracted((prev) => prev.map((m, i) => (i === idx ? { ...m, [field]: value } : m)));
+  };
+
+  const toggleExtracted = (idx) => {
+    setExtracted((prev) => prev.map((m, i) => (i === idx ? { ...m, _checked: !m._checked } : m)));
   };
 
   const formatDate = (value) => {
@@ -281,44 +335,44 @@ export default function ReportsPage() {
                         }
                       }}
                     >
-                    <div className="report-item-info">
-                      <p className="report-item-name">{report.originalFilename || 'Report'}</p>
-                      <p className="report-item-meta">
-                        {report.fileType || 'file'} · Uploaded {formatDate(report.uploadedAt)}
-                      </p>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span className={statusBadge(report.uploadStatus)}>
-                        {report.uploadStatus || 'UPLOADED'}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectReport(report.id);
-                        }}
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          if (!window.confirm('Delete this report?')) return;
-                          try {
-                            await api.delete(`/reports/${report.id}`);
-                            await loadReports();
-                            if (selectedReportId === report.id) setSelectedReportId(null);
-                          } catch (err) {
-                            setError(err.response?.data?.message || 'Failed to delete report');
-                          }
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
+                      <div className="report-item-info">
+                        <p className="report-item-name">{report.originalFilename || 'Report'}</p>
+                        <p className="report-item-meta">
+                          {report.fileType || 'file'} · Uploaded {formatDate(report.uploadedAt)}
+                        </p>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span className={statusBadge(report.uploadStatus)}>
+                          {report.uploadStatus || 'UPLOADED'}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectReport(report.id);
+                          }}
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (!window.confirm('Delete this report?')) return;
+                            try {
+                              await api.delete(`/reports/${report.id}`);
+                              await loadReports();
+                              if (selectedReportId === report.id) setSelectedReportId(null);
+                            } catch (err) {
+                              setError(err.response?.data?.message || 'Failed to delete report');
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -446,6 +500,15 @@ export default function ReportsPage() {
                     <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', fontWeight: 700 }}>
                       Measurements
                     </h3>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleExtract}
+                      disabled={extracting}
+                      style={{ marginBottom: '0.75rem' }}
+                    >
+                      {extracting ? 'Extracting...' : 'Auto-Extract from PDF'}
+                    </button>
                     <div className="member-table-wrap" style={{ maxHeight: '300px', overflowY: 'auto', overflowX: measurements.length === 0 ? 'hidden' : 'auto' }}>
                       <table className="member-table">
                         <thead>
@@ -462,7 +525,7 @@ export default function ReportsPage() {
                           {measurements.length === 0 ? (
                             <tr>
                               <td colSpan={6} className="text-center muted" style={{ padding: '1.5rem' }}>
-                                No measurements yet. Add one above.
+                                No measurements yet. Add one above or auto-extract from PDF.
                               </td>
                             </tr>
                           ) : (
@@ -645,6 +708,142 @@ export default function ReportsPage() {
               </div>
             </section>
           )}
+
+          {showExtractModal && (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 1000,
+                padding: '1rem',
+              }}
+            >
+              <div
+                className="card"
+                style={{
+                  width: '100%',
+                  maxWidth: '720px',
+                  maxHeight: '80vh',
+                  overflow: 'auto',
+                  padding: '1.5rem',
+                }}
+              >
+                <h2 className="card-title" style={{ marginBottom: '0.5rem' }}>
+                  Extracted Measurements Preview
+                </h2>
+                <p className="muted" style={{ marginBottom: '1rem', fontSize: '0.875rem' }}>
+                  Review and edit the extracted measurements. Uncheck any you don't want to save.
+                </p>
+
+                {extracted.length === 0 ? (
+                  <div className="empty-state">
+                    <p>No measurements could be extracted from this PDF. You can still add them manually.</p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {extracted.map((m, idx) => (
+                      <div
+                        key={m._key}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                          padding: '0.75rem',
+                          border: '1px solid var(--border)',
+                          borderRadius: 'var(--radius-sm)',
+                          background: m._checked ? 'var(--surface)' : 'var(--bg-alt)',
+                          opacity: m._checked ? 1 : 0.6,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={m._checked}
+                          onChange={() => toggleExtracted(idx)}
+                          style={{ width: 'auto' }}
+                        />
+                        <input
+                          type="text"
+                          value={m.testName || ''}
+                          onChange={(e) => updateExtracted(idx, 'testName', e.target.value)}
+                          placeholder="Test name"
+                          className="form-input"
+                          style={{ flex: '1 1 120px', minWidth: '100px' }}
+                        />
+                        <input
+                          type="text"
+                          value={m.value || ''}
+                          onChange={(e) => updateExtracted(idx, 'value', e.target.value)}
+                          placeholder="Value"
+                          className="form-input"
+                          style={{ flex: '0 1 80px', minWidth: '60px' }}
+                        />
+                        <input
+                          type="text"
+                          value={m.unit || ''}
+                          onChange={(e) => updateExtracted(idx, 'unit', e.target.value)}
+                          placeholder="Unit"
+                          className="form-input"
+                          style={{ flex: '0 1 70px', minWidth: '50px' }}
+                        />
+                        <input
+                          type="text"
+                          value={m.referenceMin || ''}
+                          onChange={(e) => updateExtracted(idx, 'referenceMin', e.target.value)}
+                          placeholder="Min"
+                          className="form-input"
+                          style={{ flex: '0 1 60px', minWidth: '50px' }}
+                        />
+                        <input
+                          type="text"
+                          value={m.referenceMax || ''}
+                          onChange={(e) => updateExtracted(idx, 'referenceMax', e.target.value)}
+                          placeholder="Max"
+                          className="form-input"
+                          style={{ flex: '0 1 60px', minWidth: '50px' }}
+                        />
+                        <input
+                          type="date"
+                          value={m.testDate || ''}
+                          onChange={(e) => updateExtracted(idx, 'testDate', e.target.value)}
+                          className="form-input"
+                          style={{ flex: '0 1 130px', minWidth: '120px' }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setShowExtractModal(false);
+                      setExtracted([]);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  {extracted.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={handleSaveExtracted}
+                      disabled={savingExtracted}
+                    >
+                      {savingExtracted ? 'Saving...' : 'Save Selected'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
       </main>
     </div>

@@ -30,6 +30,18 @@ public class FileStorageService {
         }
     }
 
+    public void delete(String storedPath) {
+        if (storedPath == null || storedPath.isBlank()) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(Paths.get(storedPath));
+        } catch (Exception e) {
+            // Log but don't throw - file may already be missing
+            System.err.println("Warning: could not delete file " + storedPath + ": " + e.getMessage());
+        }
+    }
+
     private String sanitize(String filename) {
         if (filename == null || filename.isBlank()) {
             return "report";
