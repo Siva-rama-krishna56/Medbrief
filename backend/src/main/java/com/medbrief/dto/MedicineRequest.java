@@ -22,6 +22,8 @@ public class MedicineRequest {
 
     private boolean active = true;
 
+    private Long familyMemberId;
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getDosage() { return dosage; }
@@ -34,4 +36,6 @@ public class MedicineRequest {
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public Long getFamilyMemberId() { return familyMemberId; }
+    public void setFamilyMemberId(Long familyMemberId) { this.familyMemberId = familyMemberId; }
 }

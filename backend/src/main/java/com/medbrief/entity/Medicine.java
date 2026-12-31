@@ -45,6 +45,9 @@ public class Medicine {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "family_member_id")
+    private Long familyMemberId;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 }

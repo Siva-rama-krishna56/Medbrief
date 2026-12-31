@@ -41,15 +41,21 @@ export default function MedicinePage() {
   const [active, setActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
+  const [uploadMemberId, setUploadMemberId] = useState(null);
+
   useEffect(() => {
     loadData();
+    loadFamilyMembers();
   }, []);
 
-  const loadData = async () => {
+  const loadData = async (memberId) => {
     setLoading(true);
     try {
+      const params = memberId ? { params: { familyMemberId: memberId } } : {};
       const [meds, rems, alts] = await Promise.all([
-        api.get('/medicines'),
+        api.get('/medicines', params),
         api.get('/reminders/today'),
         api.get('/alerts'),
       ]);
@@ -64,6 +70,30 @@ export default function MedicinePage() {
     }
   };
 
+  const loadFamilyMembers = async () => {
+    try {
+      const famRes = await api.get('/families');
+      const fams = famRes.data || [];
+      const allMembers = [];
+      for (const fam of fams) {
+        try {
+          const memRes = await api.get(`/families/${fam.id}/members`);
+          for (const m of memRes.data || []) {
+            allMembers.push({ ...m, familyName: fam.name });
+          }
+        } catch { /* ignore */ }
+      }
+      setFamilyMembers(allMembers);
+    } catch { /* ignore */ }
+  };
+
+  const handleMemberFilterChange = (e) => {
+    const val = e.target.value;
+    const memberId = val === 'all' ? null : Number(val);
+    setSelectedMemberId(memberId);
+    loadData(memberId);
+  };
+
   const handleAdd = async (e) => {
     e.preventDefault();
     setError('');
@@ -76,13 +106,15 @@ export default function MedicinePage() {
         startDate,
         endDate: endDate || null,
         active,
+        familyMemberId: uploadMemberId || null,
       });
       setName('');
       setDosage('');
       setReminderTimes('08:00');
       setEndDate('');
       setActive(true);
-      await loadData();
+      setUploadMemberId(null);
+      await loadData(selectedMemberId);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to add medicine');
     } finally {
@@ -242,10 +274,25 @@ export default function MedicinePage() {
                         />
                         Active
                       </label>
-                    </div>
-                  </div>
-
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                     </div>
+                   </div>
+                   {familyMembers.length > 0 && (
+                     <div className="form-group">
+                       <label className="form-label" htmlFor="med-member">Family member (optional)</label>
+                       <select
+                         id="med-member"
+                         className="form-select"
+                         value={uploadMemberId || ''}
+                         onChange={(e) => setUploadMemberId(e.target.value ? Number(e.target.value) : null)}
+                       >
+                         <option value="">None</option>
+                         {familyMembers.map((m) => (
+                           <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                         ))}
+                       </select>
+                     </div>
+                   )}
+                   <button type="submit" className="btn btn-primary" disabled={submitting}>
                     {submitting ? 'Adding...' : 'Add Medicine'}
                   </button>
                 </form>
@@ -322,9 +369,20 @@ export default function MedicinePage() {
                 <h2 className="card-title">Your Medicines</h2>
                 <p className="card-subtitle">Activate, deactivate, or remove medicines.</p>
               </div>
-              <span className="badge badge-teal">{medicines.length} total</span>
-            </div>
-            <div className="card-body">
+               <span className="badge badge-teal">{medicines.length} total</span>
+             </div>
+             {familyMembers.length > 0 && (
+               <div style={{ marginBottom: '1rem' }}>
+                 <label className="form-label" style={{ display: 'inline-block', marginRight: '0.5rem' }}>Filter by member:</label>
+                 <select className="form-select" value={selectedMemberId || 'all'} onChange={handleMemberFilterChange} style={{ width: 'auto', display: 'inline-block' }}>
+                   <option value="all">All members</option>
+                   {familyMembers.map((m) => (
+                     <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                   ))}
+                 </select>
+               </div>
+             )}
+             <div className="card-body">
               {loading ? (
                 <p className="muted">Loading medicines...</p>
               ) : medicines.length === 0 ? (
@@ -343,10 +401,15 @@ export default function MedicinePage() {
                           {medicine.name}
                           {medicine.dosage ? ` · ${medicine.dosage}` : ''}
                         </p>
-                        <p className="medicine-item-meta">
-                          Times: {medicine.reminderTimes} · {formatDate(medicine.startDate)}
-                          {medicine.endDate ? ` → ${formatDate(medicine.endDate)}` : ' → ongoing'}
-                        </p>
+                         <p className="medicine-item-meta">
+                           Times: {medicine.reminderTimes} · {formatDate(medicine.startDate)}
+                           {medicine.endDate ? ` → ${formatDate(medicine.endDate)}` : ' → ongoing'}
+                         </p>
+                         {medicine.familyMemberId && (
+                           <span className="badge badge-soft" style={{ marginTop: '0.25rem' }}>
+                             {familyMembers.find((m) => m.id === medicine.familyMemberId)?.fullName || 'Member'}
+                           </span>
+                         )}
                       </div>
                       <div className="item-actions">
                         <span className={medicine.active ? 'badge badge-success' : 'badge badge-gray'}>

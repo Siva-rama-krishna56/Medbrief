@@ -10,18 +10,20 @@ public class FollowUpResponse {
     private String type;
     private LocalDate dueDate;
     private String status;
+    private Long familyMemberId;
 
     public FollowUpResponse() {
     }
 
     public FollowUpResponse(Long id, String title, String description, String type,
-                            LocalDate dueDate, String status) {
+                            LocalDate dueDate, String status, Long familyMemberId) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.type = type;
         this.dueDate = dueDate;
         this.status = status;
+        this.familyMemberId = familyMemberId;
     }
 
     public Long getId() { return id; }
@@ -36,4 +38,6 @@ public class FollowUpResponse {
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public Long getFamilyMemberId() { return familyMemberId; }
+    public void setFamilyMemberId(Long familyMemberId) { this.familyMemberId = familyMemberId; }
 }

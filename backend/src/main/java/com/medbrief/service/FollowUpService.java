@@ -23,6 +23,7 @@ public class FollowUpService {
     public FollowUpResponse create(Long patientId, FollowUpRequest request) {
         FollowUp f = new FollowUp();
         f.setPatientId(patientId);
+        f.setFamilyMemberId(request.getFamilyMemberId());
         f.setTitle(request.getTitle());
         f.setDescription(request.getDescription());
         f.setType(request.getType());
@@ -31,6 +32,12 @@ public class FollowUpService {
 
         FollowUp saved = followUpRepository.save(f);
         return toResponse(saved);
+    }
+
+    public List<FollowUpResponse> listByFamilyMember(Long patientId, Long familyMemberId) {
+        return followUpRepository.findByPatientIdAndFamilyMemberIdOrderByDueDateAsc(patientId, familyMemberId).stream()
+            .map(this::toResponse)
+            .toList();
     }
 
     public List<FollowUpResponse> list(Long patientId) {
@@ -63,7 +70,8 @@ public class FollowUpService {
             f.getDescription(),
             f.getType(),
             f.getDueDate(),
-            f.getStatus().name()
+            f.getStatus().name(),
+            f.getFamilyMemberId()
         );
     }
 }

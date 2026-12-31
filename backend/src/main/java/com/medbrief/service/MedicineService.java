@@ -51,9 +51,16 @@ public class MedicineService {
         medicine.setStartDate(request.getStartDate());
         medicine.setEndDate(request.getEndDate());
         medicine.setActive(request.isActive());
+        medicine.setFamilyMemberId(request.getFamilyMemberId());
         medicine.setCreatedAt(LocalDateTime.now());
 
         return toResponse(medicineRepository.save(medicine));
+    }
+
+    public List<MedicineResponse> listByFamilyMember(Long userId, Long familyMemberId) {
+        return medicineRepository.findByUserIdAndFamilyMemberIdOrderByCreatedAtDesc(userId, familyMemberId).stream()
+            .map(this::toResponse)
+            .toList();
     }
 
     public List<MedicineResponse> list(Long userId) {
@@ -237,7 +244,8 @@ public class MedicineService {
             medicine.getStartDate(),
             medicine.getEndDate(),
             medicine.isActive(),
-            medicine.getCreatedAt()
+            medicine.getCreatedAt(),
+            medicine.getFamilyMemberId()
         );
     }
 }

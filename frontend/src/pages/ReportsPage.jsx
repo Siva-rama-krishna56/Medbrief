@@ -62,14 +62,21 @@ export default function ReportsPage() {
   const [extracting, setExtracting] = useState(false);
   const [savingExtracted, setSavingExtracted] = useState(false);
 
+  // family member filter
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
+  const [uploadMemberId, setUploadMemberId] = useState(null);
+
   useEffect(() => {
     loadReports();
+    loadFamilyMembers();
   }, []);
 
-  const loadReports = async () => {
+  const loadReports = async (memberId) => {
     setLoading(true);
     try {
-      const res = await api.get('/reports');
+      const params = memberId ? { params: { familyMemberId: memberId } } : {};
+      const res = await api.get('/reports', params);
       setReports(res.data);
       setError('');
     } catch (err) {
@@ -77,6 +84,40 @@ export default function ReportsPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadFamilyMembers = async () => {
+    try {
+      const famRes = await api.get('/families');
+      const fams = famRes.data || [];
+      const allMembers = [];
+      for (const fam of fams) {
+        try {
+          const memRes = await api.get(`/families/${fam.id}/members`);
+          for (const m of memRes.data || []) {
+            allMembers.push({ ...m, familyName: fam.name });
+          }
+        } catch {
+          // ignore
+        }
+      }
+      setFamilyMembers(allMembers);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleMemberFilterChange = (e) => {
+    const val = e.target.value;
+    const memberId = val === 'all' ? null : Number(val);
+    setSelectedMemberId(memberId);
+    loadReports(memberId);
+  };
+
+  const memberNameById = (id) => {
+    if (!id) return null;
+    const m = familyMembers.find((fm) => fm.id === id);
+    return m ? m.fullName : null;
   };
 
   const handleUpload = async (e) => {
@@ -89,12 +130,14 @@ export default function ReportsPage() {
     setUploading(true);
     const form = e.currentTarget;
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      await api.post('/reports/upload', formData);
-      setFile(null);
-      form.reset();
-      await loadReports();
+    const formData = new FormData();
+    formData.append('file', file);
+    if (uploadMemberId) formData.append('familyMemberId', uploadMemberId);
+    await api.post('/reports/upload', formData);
+    setFile(null);
+    setUploadMemberId(null);
+    form.reset();
+    await loadReports(selectedMemberId);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to upload report');
     } finally {
@@ -293,8 +336,26 @@ export default function ReportsPage() {
                     onChange={(e) => setFile(e.target.files?.[0] || null)}
                     className="file-input"
                   />
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={uploading || !file}>
+                 </div>
+                 {familyMembers.length > 0 && (
+                   <div className="form-group">
+                     <label className="form-label" htmlFor="upload-member">
+                       Family member (optional)
+                     </label>
+                     <select
+                       id="upload-member"
+                       className="form-select"
+                       value={uploadMemberId || ''}
+                       onChange={(e) => setUploadMemberId(e.target.value ? Number(e.target.value) : null)}
+                     >
+                       <option value="">None</option>
+                       {familyMembers.map((m) => (
+                         <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                       ))}
+                     </select>
+                   </div>
+                 )}
+                 <button type="submit" className="btn btn-primary" disabled={uploading || !file}>
                   {uploading ? 'Uploading...' : 'Upload Report'}
                 </button>
               </form>
@@ -307,9 +368,20 @@ export default function ReportsPage() {
                 <h2 className="card-title">Your Reports</h2>
                 <p className="card-subtitle">Documents you have uploaded.</p>
               </div>
-              <span className="badge badge-teal">{reports.length} total</span>
-            </div>
-            <div className="card-body">
+               <span className="badge badge-teal">{reports.length} total</span>
+             </div>
+             {familyMembers.length > 0 && (
+               <div style={{ marginBottom: '1rem' }}>
+                 <label className="form-label" style={{ display: 'inline-block', marginRight: '0.5rem' }}>Filter by member:</label>
+                 <select className="form-select" value={selectedMemberId || 'all'} onChange={handleMemberFilterChange} style={{ width: 'auto', display: 'inline-block' }}>
+                   <option value="all">All members</option>
+                   {familyMembers.map((m) => (
+                     <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                   ))}
+                 </select>
+               </div>
+             )}
+             <div className="card-body">
               {loading ? (
                 <p className="muted">Loading reports...</p>
               ) : reports.length === 0 ? (
@@ -337,9 +409,14 @@ export default function ReportsPage() {
                     >
                       <div className="report-item-info">
                         <p className="report-item-name">{report.originalFilename || 'Report'}</p>
-                        <p className="report-item-meta">
-                          {report.fileType || 'file'} · Uploaded {formatDate(report.uploadedAt)}
-                        </p>
+                         <p className="report-item-meta">
+                           {report.fileType || 'file'} · Uploaded {formatDate(report.uploadedAt)}
+                         </p>
+                         {report.familyMemberId && (
+                           <span className="badge badge-soft" style={{ marginTop: '0.25rem' }}>
+                             {familyMembers.find((m) => m.id === report.familyMemberId)?.fullName || 'Member'}
+                           </span>
+                         )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <span className={statusBadge(report.uploadStatus)}>

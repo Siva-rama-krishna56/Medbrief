@@ -6,6 +6,7 @@ import com.medbrief.dto.ReportMeasurementRequest;
 import com.medbrief.entity.MedicalReport;
 import com.medbrief.exception.AuthException;
 import com.medbrief.repository.DoctorVisitSummaryRepository;
+import com.medbrief.repository.FamilyMemberRepository;
 import com.medbrief.repository.MedicalReportRepository;
 import com.medbrief.repository.ReportMeasurementRepository;
 import com.medbrief.repository.UserRepository;
@@ -36,19 +37,22 @@ public class ReportController {
     private final ReportMeasurementRepository reportMeasurementRepository;
     private final DoctorVisitSummaryRepository doctorVisitSummaryRepository;
     private final UserRepository userRepository;
+    private final FamilyMemberRepository familyMemberRepository;
 
     public ReportController(FileStorageService fileStorageService,
                             PdfMeasurementExtractorService pdfExtractorService,
                             MedicalReportRepository medicalReportRepository,
                             ReportMeasurementRepository reportMeasurementRepository,
                             DoctorVisitSummaryRepository doctorVisitSummaryRepository,
-                            UserRepository userRepository) {
+                            UserRepository userRepository,
+                            FamilyMemberRepository familyMemberRepository) {
         this.fileStorageService = fileStorageService;
         this.pdfExtractorService = pdfExtractorService;
         this.medicalReportRepository = medicalReportRepository;
         this.reportMeasurementRepository = reportMeasurementRepository;
         this.doctorVisitSummaryRepository = doctorVisitSummaryRepository;
         this.userRepository = userRepository;
+        this.familyMemberRepository = familyMemberRepository;
     }
 
     private Long getCurrentUserId() {
@@ -67,22 +71,34 @@ public class ReportController {
             report.getOriginalFilename(),
             report.getFileType(),
             report.getUploadStatus(),
-            report.getUploadedAt()
+            report.getUploadedAt(),
+            report.getFamilyMemberId()
         );
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<?> upload(@RequestParam MultipartFile file) {
+    public ResponseEntity<?> upload(@RequestParam MultipartFile file,
+                                    @RequestParam(required = false) Long familyMemberId) {
         if (file == null || file.isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("File is required"));
         }
 
         Long userId = getCurrentUserId();
+
+        // Verify family member ownership if provided
+        if (familyMemberId != null) {
+            boolean memberOwned = familyMemberRepository.isOwnedByUser(familyMemberId, userId);
+            if (!memberOwned) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Family member not found or not owned by you"));
+            }
+        }
+
         FileStorageService.StoredFile stored = fileStorageService.store(file);
 
         MedicalReport report = new MedicalReport();
         report.setUploadedBy(userId);
         report.setPatientId(userId);
+        report.setFamilyMemberId(familyMemberId);
         report.setOriginalFilename(stored.originalFilename());
         report.setStoredPath(stored.storedPath());
         report.setFileType(stored.fileType());
@@ -94,8 +110,13 @@ public class ReportController {
     }
 
     @GetMapping
-    public List<MedicalReportResponse> list() {
+    public List<MedicalReportResponse> list(@RequestParam(required = false) Long familyMemberId) {
         Long userId = getCurrentUserId();
+        if (familyMemberId != null) {
+            return medicalReportRepository.findByUploadedByAndFamilyMemberId(userId, familyMemberId).stream()
+                .map(this::toResponse)
+                .toList();
+        }
         return medicalReportRepository.findByUploadedBy(userId).stream()
             .map(this::toResponse)
             .toList();

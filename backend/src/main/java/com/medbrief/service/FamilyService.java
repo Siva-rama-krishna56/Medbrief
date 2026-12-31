@@ -8,8 +8,12 @@ import com.medbrief.entity.Family;
 import com.medbrief.entity.FamilyMember;
 import com.medbrief.entity.User;
 import com.medbrief.exception.AuthException;
+import com.medbrief.repository.DoctorVisitSummaryRepository;
 import com.medbrief.repository.FamilyMemberRepository;
 import com.medbrief.repository.FamilyRepository;
+import com.medbrief.repository.MedicalReportRepository;
+import com.medbrief.repository.MedicineRepository;
+import com.medbrief.repository.FollowUpRepository;
 import com.medbrief.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,15 @@ public class FamilyService {
 
     @Autowired
     private FamilyMemberRepository familyMemberRepository;
+
+    @Autowired
+    private MedicalReportRepository medicalReportRepository;
+
+    @Autowired
+    private MedicineRepository medicineRepository;
+
+    @Autowired
+    private FollowUpRepository followUpRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -143,6 +156,11 @@ public class FamilyService {
 
         List<FamilyMember> members = familyMemberRepository.findByFamilyId(familyId);
         for (FamilyMember member : members) {
+            // Unlink any records tied to this family member
+            medicalReportRepository.unlinkFamilyMember(member.getId());
+            medicineRepository.unlinkFamilyMember(member.getId());
+            followUpRepository.unlinkFamilyMember(member.getId());
+
             User user = userRepository.findById(member.getUserId()).orElse(null);
             if (user != null && user.getManagedByUserId() != null && user.getManagedByUserId().equals(userId)) {
                 user.setManagedByUserId(null);

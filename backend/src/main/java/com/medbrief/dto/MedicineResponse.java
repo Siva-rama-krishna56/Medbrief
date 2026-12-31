@@ -13,12 +13,13 @@ public class MedicineResponse {
     private LocalDate endDate;
     private boolean active;
     private LocalDateTime createdAt;
+    private Long familyMemberId;
 
     public MedicineResponse() {
     }
 
     public MedicineResponse(Long id, String name, String dosage, String reminderTimes,
-                            LocalDate startDate, LocalDate endDate, boolean active, LocalDateTime createdAt) {
+                            LocalDate startDate, LocalDate endDate, boolean active, LocalDateTime createdAt, Long familyMemberId) {
         this.id = id;
         this.name = name;
         this.dosage = dosage;
@@ -27,6 +28,7 @@ public class MedicineResponse {
         this.endDate = endDate;
         this.active = active;
         this.createdAt = createdAt;
+        this.familyMemberId = familyMemberId;
     }
 
     public Long getId() { return id; }
@@ -45,4 +47,6 @@ public class MedicineResponse {
     public void setActive(boolean active) { this.active = active; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public Long getFamilyMemberId() { return familyMemberId; }
+    public void setFamilyMemberId(Long familyMemberId) { this.familyMemberId = familyMemberId; }
 }

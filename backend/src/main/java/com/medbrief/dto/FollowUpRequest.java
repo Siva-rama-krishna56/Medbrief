@@ -16,6 +16,8 @@ public class FollowUpRequest {
     @NotNull(message = "Due date is required")
     private LocalDate dueDate;
 
+    private Long familyMemberId;
+
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getDescription() { return description; }
@@ -24,4 +26,6 @@ public class FollowUpRequest {
     public void setType(String type) { this.type = type; }
     public LocalDate getDueDate() { return dueDate; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
+    public Long getFamilyMemberId() { return familyMemberId; }
+    public void setFamilyMemberId(Long familyMemberId) { this.familyMemberId = familyMemberId; }
 }

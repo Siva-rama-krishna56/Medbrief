@@ -26,6 +26,9 @@ public class MedicalReport {
     @Column(name = "family_id")
     private Long familyId;
 
+    @Column(name = "family_member_id")
+    private Long familyMemberId;
+
     @Column(name = "original_filename")
     private String originalFilename;
 

@@ -38,11 +38,30 @@ export default function FollowUpsPage() {
   const [dueDate, setDueDate] = useState(todayISO);
   const [adding, setAdding] = useState(false);
 
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [uploadMemberId, setUploadMemberId] = useState(null);
+
   useEffect(() => {
     loadData();
+    loadFamilyMembers();
   }, []);
 
-  const [errors, setErrors] = useState({});
+  const loadFamilyMembers = async () => {
+    try {
+      const famRes = await api.get('/families');
+      const fams = famRes.data || [];
+      const allMembers = [];
+      for (const fam of fams) {
+        try {
+          const memRes = await api.get(`/families/${fam.id}/members`);
+          for (const m of memRes.data || []) {
+            allMembers.push({ ...m, familyName: fam.name });
+          }
+        } catch { /* ignore */ }
+      }
+      setFamilyMembers(allMembers);
+    } catch { /* ignore */ }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -73,11 +92,13 @@ export default function FollowUpsPage() {
         description: description || null,
         type: type || null,
         dueDate,
+        familyMemberId: uploadMemberId || null,
       });
       setTitle('');
       setDescription('');
       setType('');
       setDueDate(todayISO);
+      setUploadMemberId(null);
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to add follow-up');
@@ -191,9 +212,25 @@ export default function FollowUpsPage() {
                       {errors.dueDate && (
                         <span className="field-error">{errors.dueDate}</span>
                       )}
-                    </div>
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={adding}>
+                     </div>
+                 </div>
+                 {familyMembers.length > 0 && (
+                   <div className="form-group">
+                     <label className="form-label" htmlFor="fu-member">Family member (optional)</label>
+                     <select
+                       id="fu-member"
+                       className="form-select"
+                       value={uploadMemberId || ''}
+                       onChange={(e) => setUploadMemberId(e.target.value ? Number(e.target.value) : null)}
+                     >
+                       <option value="">None</option>
+                       {familyMembers.map((m) => (
+                         <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                       ))}
+                     </select>
+                   </div>
+                 )}
+                 <button type="submit" className="btn btn-primary" disabled={adding}>
                   {adding ? 'Adding...' : 'Add Follow-Up'}
                 </button>
               </form>

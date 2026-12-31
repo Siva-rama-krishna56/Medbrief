@@ -39,6 +39,9 @@ public class FollowUp {
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
+    @Column(name = "family_member_id")
+    private Long familyMemberId;
+
     @Enumerated(jakarta.persistence.EnumType.STRING)
     @Column(name = "status", nullable = false)
     private FollowUpStatus status = FollowUpStatus.PENDING;

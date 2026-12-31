@@ -20,4 +20,9 @@ public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long
     FamilyMember findByFamilyIdAndUserId(Long familyId, Long userId);
 
     boolean existsByFamilyIdAndUserId(Long familyId, Long userId);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
+
+    @Query("SELECT CASE WHEN COUNT(fm) > 0 THEN true ELSE false END FROM FamilyMember fm JOIN Family f ON f.id = fm.familyId WHERE fm.id = :id AND (f.createdByUserId = :userId OR EXISTS (SELECT 1 FROM FamilyMember fm2 WHERE fm2.familyId = fm.familyId AND fm2.userId = :userId))")
+    boolean isOwnedByUser(Long id, Long userId);
 }
