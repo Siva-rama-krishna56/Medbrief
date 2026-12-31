@@ -131,6 +131,30 @@ public class FamilyService {
     }
 
     @Transactional
+    public void deleteFamily(Long familyId, Long userId) {
+        FamilyMember membership = familyMemberRepository.findByFamilyIdAndUserId(familyId, userId);
+        if (membership == null) {
+            throw new AuthException("You are not a member of this family");
+        }
+
+        if (!membership.getRoleInFamily().equals("HEAD")) {
+            throw new AuthException("Only family head can delete the family");
+        }
+
+        List<FamilyMember> members = familyMemberRepository.findByFamilyId(familyId);
+        for (FamilyMember member : members) {
+            User user = userRepository.findById(member.getUserId()).orElse(null);
+            if (user != null && user.getManagedByUserId() != null && user.getManagedByUserId().equals(userId)) {
+                user.setManagedByUserId(null);
+                userRepository.save(user);
+            }
+        }
+        familyMemberRepository.deleteAll(members);
+
+        familyRepository.deleteById(familyId);
+    }
+
+    @Transactional
     public void removeFamilyMember(Long familyId, Long managerUserId, Long memberUserId) {
         FamilyMember managerMembership = familyMemberRepository.findByFamilyIdAndUserId(familyId, managerUserId);
         if (managerMembership == null) {

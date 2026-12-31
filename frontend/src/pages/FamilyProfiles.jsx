@@ -77,6 +77,33 @@ export default function FamilyProfiles() {
     }
   };
 
+  const handleDeleteFamily = async (familyId) => {
+    if (!window.confirm('Delete this family? All members will be removed.')) return;
+    setError('');
+    try {
+      await api.delete(`/families/${familyId}`);
+      setFamilies(families.filter((f) => f.id !== familyId));
+      if (selectedFamilyId === familyId) {
+        setSelectedFamilyId(null);
+        setMembers([]);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete family');
+    }
+  };
+
+  const handleDeleteMember = async (memberUserId) => {
+    if (!window.confirm('Remove this member from the family?')) return;
+    if (!selectedFamilyId) return;
+    setError('');
+    try {
+      await api.delete(`/families/${selectedFamilyId}/members/${memberUserId}`);
+      setMembers(members.filter((m) => m.userId !== memberUserId));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to remove member');
+    }
+  };
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -164,16 +191,28 @@ export default function FamilyProfiles() {
                           <p className="family-card-name">{family.name}</p>
                           <p className="family-card-meta">Family ID: {family.id}</p>
                         </div>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            loadMembers(family.id);
-                          }}
-                        >
-                          View Members
-                        </button>
+                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              loadMembers(family.id);
+                            }}
+                          >
+                            View Members
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteFamily(family.id);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -258,6 +297,7 @@ export default function FamilyProfiles() {
                         <th scope="col">Relation</th>
                         <th scope="col">Role</th>
                         <th scope="col">Email</th>
+                        <th scope="col" style={{ width: '100px' }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -276,6 +316,24 @@ export default function FamilyProfiles() {
                               <span className="badge badge-blue">{member.roleInFamily}</span>
                             </td>
                             <td>{member.email || '—'}</td>
+                            <td>
+                              {member.roleInFamily !== 'HEAD' ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteMember(member.userId);
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              ) : (
+                                <span className="text-muted" style={{ fontSize: '0.8rem' }}>
+                                  Head
+                                </span>
+                              )}
+                            </td>
                           </tr>
                         ))
                       )}

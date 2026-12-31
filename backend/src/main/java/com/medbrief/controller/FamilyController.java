@@ -73,6 +73,13 @@ public class FamilyController {
         return ResponseEntity.ok(member);
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<MessageResponse> deleteFamily(@PathVariable Long id) {
+        Long userId = getCurrentUserId();
+        familyService.deleteFamily(id, userId);
+        return ResponseEntity.ok(new MessageResponse("Family deleted"));
+    }
+
     @DeleteMapping("/{familyId}/members/{memberUserId}")
     public ResponseEntity<MessageResponse> removeFamilyMember(
             @PathVariable Long familyId,
