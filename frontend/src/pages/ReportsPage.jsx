@@ -26,6 +26,21 @@ function measurementStatusBadge(status) {
   }
 }
 
+function riskBadge(risk) {
+  switch ((risk || '').toUpperCase()) {
+    case 'NORMAL':
+      return 'status-pill status-active';
+    case 'LOW':
+      return 'status-pill status-due';
+    case 'HIGH':
+      return 'status-pill status-overdue';
+    case 'CRITICAL':
+      return 'status-pill status-overdue';
+    default:
+      return 'status-pill status-admin';
+  }
+}
+
 export default function ReportsPage() {
   const [reports, setReports] = useState([]);
   const [selectedReportId, setSelectedReportId] = useState(null);
@@ -61,6 +76,10 @@ export default function ReportsPage() {
   const [showExtractModal, setShowExtractModal] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [savingExtracted, setSavingExtracted] = useState(false);
+  const [showExplainModal, setShowExplainModal] = useState(false);
+  const [explanations, setExplanations] = useState([]);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [explainError, setExplainError] = useState('');
 
   // family member filter
   const [familyMembers, setFamilyMembers] = useState([]);
@@ -249,6 +268,21 @@ export default function ReportsPage() {
       setError(err.response?.data?.message || 'Failed to extract measurements from PDF');
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const handleExplain = async (reportId) => {
+    setExplainLoading(true);
+    setExplainError('');
+    setExplanations([]);
+    setShowExplainModal(true);
+    try {
+      const res = await api.get(`/reports/${reportId}/explanations`);
+      setExplanations(res.data || []);
+    } catch (err) {
+      setExplainError(err.response?.data?.message || 'Failed to load explanations');
+    } finally {
+      setExplainLoading(false);
     }
   };
 
@@ -454,6 +488,16 @@ export default function ReportsPage() {
                           className="btn btn-secondary btn-sm"
                           onClick={(e) => {
                             e.stopPropagation();
+                            handleExplain(report.id);
+                          }}
+                        >
+                          Explain
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
                             selectReport(report.id);
                           }}
                         >
@@ -645,6 +689,9 @@ export default function ReportsPage() {
                                 </td>
                                 <td>{formatDateShort(m.testDate)}</td>
                                 <td>
+                                  <span className="status-pill status-admin" style={{ marginRight: '0.35rem' }}>
+                                    {m.riskStatus || 'UNKNOWN'}
+                                  </span>
                                   <span className={measurementStatusBadge(m.status)}>
                                     {m.status || 'UNKNOWN'}
                                   </span>
@@ -944,6 +991,90 @@ export default function ReportsPage() {
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {showExplainModal && (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 1000,
+                padding: '1rem',
+              }}
+            >
+              <div
+                className="card"
+                style={{
+                  width: '100%',
+                  maxWidth: '820px',
+                  maxHeight: '85vh',
+                  overflow: 'auto',
+                  padding: '1.5rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.75rem' }}>
+                  <div>
+                    <h2 className="card-title" style={{ marginBottom: '0.25rem' }}>Explanation in Simple English</h2>
+                    <p className="muted" style={{ fontSize: '0.875rem', margin: 0 }}>
+                      Plain-language context for each lab result. For informational purposes only—not a medical diagnosis.
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setShowExplainModal(false); setExplanations([]); }}>
+                    Close
+                  </button>
+                </div>
+
+                {explainLoading ? (
+                  <p className="muted">Loading explanations...</p>
+                ) : explainError ? (
+                  <div className="alert alert-error">{explainError}</div>
+                ) : explanations.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-state-icon" aria-hidden="true">🧪</div>
+                    <p>No measurements available for explanation in this report.</p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    {explanations.map((item, idx) => (
+                      <div key={`${item.testName}-${idx}`} className="card card-flat" style={{ padding: '1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                          <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>{item.displayName}</h3>
+                          <span className={`status-pill ${item.riskStatus === 'NORMAL' ? 'status-active' : item.riskStatus === 'LOW' ? 'status-due' : 'status-overdue'}`}>
+                            {item.riskStatus || 'UNKNOWN'}
+                          </span>
+                        </div>
+                        <p style={{ margin: '0.25rem 0', fontSize: '1.05rem', fontWeight: 600 }}>
+                          {item.value} {item.unit || ''}
+                          <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>
+                            {' '}(range: {item.referenceMin || '—'} – {item.referenceMax || '—'})
+                          </span>
+                        </p>
+                        <p className="muted" style={{ fontSize: '0.875rem', margin: '0.35rem 0' }}>
+                          <strong>What it measures:</strong> {item.whatItMeasures}
+                        </p>
+                        <p style={{ fontSize: '0.9rem', margin: '0.35rem 0' }}>
+                          {item.plainEnglishInterpretation}
+                        </p>
+                        <p className="muted" style={{ fontSize: '0.8rem', margin: '0.25rem 0' }}>
+                          {item.normalRangeHint}
+                        </p>
+                        <p style={{ fontSize: '0.85rem', margin: '0.35rem 0 0', fontWeight: 600 }}>
+                          Next step: {item.nextStep}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="muted" style={{ fontSize: '0.75rem', marginTop: '1rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
+                  Disclaimer: This information is for educational purposes only and is not a medical diagnosis. Always consult a qualified healthcare professional about your results.
+                </p>
               </div>
             </div>
           )}

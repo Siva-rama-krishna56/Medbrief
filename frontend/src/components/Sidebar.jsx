@@ -35,6 +35,20 @@ const Icons = {
       <path d="M20 13H4M14 20l-5-5 5-5"></path>
     </svg>
   ),
+  monitoring: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3v18h18"></path>
+      <path d="M7 15l4-4 3 3 5-6"></path>
+    </svg>
+  ),
+  doctor: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+    </svg>
+  ),
   followups: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 2v20"></path>
@@ -123,6 +137,24 @@ export default function Sidebar() {
             {Icons.comparison}
           </span>
           <span>Measurement Comparison</span>
+        </NavLink>
+        <NavLink
+          to="/monitoring"
+          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+        >
+          <span className="nav-link-icon" aria-hidden="true">
+            {Icons.monitoring}
+          </span>
+          <span>Health Monitoring</span>
+        </NavLink>
+        <NavLink
+          to="/doctor-summary"
+          className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+        >
+          <span className="nav-link-icon" aria-hidden="true">
+            {Icons.doctor}
+          </span>
+          <span>Doctor Summary</span>
         </NavLink>
         <NavLink
           to="/followups"

@@ -174,9 +174,13 @@ export default function ComparisonPage() {
                                   <td>{entry.value}</td>
                                   <td>{entry.unit || '—'}</td>
                                   <td>
+                                    <span className="status-pill status-admin" style={{ marginRight: '0.35rem' }}>
+                                      {entry.riskStatus || 'UNKNOWN'}
+                                    </span>
                                     <span className={measurementStatusBadge(entry.status)}>
                                       {entry.status || 'UNKNOWN'}
                                     </span>
+                                  
                                   </td>
                                 </tr>
                               ))}

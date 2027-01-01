@@ -13,17 +13,19 @@ const QUICK_ACTIONS = [
 export default function DashboardPage() {
   const { user, logout } = useAuth();
   const [counts, setCounts] = useState({ reports: 0, followups: 0, medicines: 0, families: 0 });
+  const [alerts, setAlerts] = useState([]);
   const [loadingCounts, setLoadingCounts] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     async function loadCounts() {
       try {
-        const [reportsRes, followupsRes, medicinesRes, familiesRes] = await Promise.allSettled([
+        const [reportsRes, followupsRes, medicinesRes, familiesRes, alertsRes] = await Promise.allSettled([
           api.get('/reports'),
           api.get('/followups'),
           api.get('/medicines'),
           api.get('/families'),
+          api.get('/dashboard/risk-alerts'),
         ]);
         if (cancelled) return;
         setCounts({
@@ -32,6 +34,7 @@ export default function DashboardPage() {
           medicines: medicinesRes.status === 'fulfilled' ? (medicinesRes.value.data?.length || 0) : 0,
           families: familiesRes.status === 'fulfilled' ? (familiesRes.value.data?.length || 0) : 0,
         });
+        setAlerts(alertsRes.status === 'fulfilled' ? (alertsRes.value.data || []) : []);
       } catch {
         // ignore
       } finally {
@@ -97,6 +100,43 @@ export default function DashboardPage() {
                 </div>
               </Link>
             ))}
+          </section>
+
+          <section className="card mb-4">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Risk Alerts</h2>
+                <p className="card-subtitle">Recent out-of-range readings from your reports.</p>
+              </div>
+              <Link to="/comparison" className="btn btn-secondary btn-sm">View comparison</Link>
+            </div>
+            <div className="card-body">
+              {alerts.length === 0 ? (
+                <div className="empty-state" style={{ padding: '1.75rem' }}>
+                  <div className="empty-state-icon" aria-hidden="true">✅</div>
+                  <div className="empty-state-title">All clear</div>
+                  <p className="empty-state-text mb-0">No out-of-range readings right now.</p>
+                </div>
+              ) : (
+                <div className="report-list">
+                  {alerts.slice(0, 6).map((alert) => (
+                    <div key={alert.id} className="report-item">
+                      <div className="report-item-info">
+                        <p className="report-item-name">{alert.testName}</p>
+                        <p className="report-item-meta">
+                          {alert.value} {alert.unit || ''} · {alert.riskReason || 'Out of range'} · {alert.testDate || ''}
+                        </p>
+                        <span className="member-pill">{alert.familyMemberName || 'Unassigned'}</span>
+                      </div>
+                      <div className="item-actions">
+                        <span className="status-pill status-overdue">{alert.riskStatus}</span>
+                        <Link to="/comparison" className="btn btn-secondary btn-sm">Compare</Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="mt-4">

@@ -9,6 +9,7 @@ import com.medbrief.exception.AuthException;
 import com.medbrief.exception.BadRequestException;
 import com.medbrief.repository.MedicalReportRepository;
 import com.medbrief.repository.ReportMeasurementRepository;
+import com.medbrief.util.RiskAssessment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,12 +97,18 @@ public class ReportMeasurementService {
 
             List<MeasurementTrendEntry> trend = measurements.stream()
                 .sorted(Comparator.comparing(ReportMeasurement::getTestDate))
-                .map(m -> new MeasurementTrendEntry(
-                    m.getTestDate(),
-                    m.getValue(),
-                    m.getUnit(),
-                    statusFor(m)
-                ))
+                .map(m -> {
+                    RiskAssessment.Range risk = RiskAssessment.classify(
+                        m.getTestName(), m.getValue(), m.getReferenceMin(), m.getReferenceMax());
+                    return new MeasurementTrendEntry(
+                        m.getTestDate(),
+                        m.getValue(),
+                        m.getUnit(),
+                        statusFor(m),
+                        risk.status(),
+                        risk.reason()
+                    );
+                })
                 .collect(Collectors.toList());
 
             result.add(new MeasurementComparison(testName, unit, trend));
@@ -137,6 +144,8 @@ public class ReportMeasurementService {
     }
 
     private ReportMeasurementResponse toResponse(ReportMeasurement m) {
+        RiskAssessment.Range risk = RiskAssessment.classify(
+            m.getTestName(), m.getValue(), m.getReferenceMin(), m.getReferenceMax());
         return new ReportMeasurementResponse(
             m.getId(),
             m.getReportId(),
@@ -146,7 +155,9 @@ public class ReportMeasurementService {
             m.getReferenceMin(),
             m.getReferenceMax(),
             m.getTestDate(),
-            statusFor(m)
+            statusFor(m),
+            risk.status(),
+            risk.reason()
         );
     }
 }

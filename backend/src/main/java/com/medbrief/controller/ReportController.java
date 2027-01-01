@@ -10,7 +10,9 @@ import com.medbrief.repository.FamilyMemberRepository;
 import com.medbrief.repository.MedicalReportRepository;
 import com.medbrief.repository.ReportMeasurementRepository;
 import com.medbrief.repository.UserRepository;
+import com.medbrief.dto.ExplanationItem;
 import com.medbrief.service.FileStorageService;
+import com.medbrief.service.MedicalExplanationService;
 import com.medbrief.service.PdfMeasurementExtractorService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +40,7 @@ public class ReportController {
     private final DoctorVisitSummaryRepository doctorVisitSummaryRepository;
     private final UserRepository userRepository;
     private final FamilyMemberRepository familyMemberRepository;
+    private final MedicalExplanationService medicalExplanationService;
 
     public ReportController(FileStorageService fileStorageService,
                             PdfMeasurementExtractorService pdfExtractorService,
@@ -45,7 +48,8 @@ public class ReportController {
                             ReportMeasurementRepository reportMeasurementRepository,
                             DoctorVisitSummaryRepository doctorVisitSummaryRepository,
                             UserRepository userRepository,
-                            FamilyMemberRepository familyMemberRepository) {
+                            FamilyMemberRepository familyMemberRepository,
+                            MedicalExplanationService medicalExplanationService) {
         this.fileStorageService = fileStorageService;
         this.pdfExtractorService = pdfExtractorService;
         this.medicalReportRepository = medicalReportRepository;
@@ -53,6 +57,7 @@ public class ReportController {
         this.doctorVisitSummaryRepository = doctorVisitSummaryRepository;
         this.userRepository = userRepository;
         this.familyMemberRepository = familyMemberRepository;
+        this.medicalExplanationService = medicalExplanationService;
     }
 
     private Long getCurrentUserId() {
@@ -128,6 +133,16 @@ public class ReportController {
         MedicalReport report = medicalReportRepository.findByIdAndUploadedBy(id, userId)
             .orElseThrow(() -> new AuthException("Report not found"));
         return toResponse(report);
+    }
+
+    @GetMapping("/{id}/explanations")
+    public List<ExplanationItem> explanations(@PathVariable Long id) {
+        Long userId = getCurrentUserId();
+        MedicalReport report = medicalReportRepository.findByIdAndUploadedBy(id, userId)
+            .orElseThrow(() -> new AuthException("Report not found"));
+        List<com.medbrief.entity.ReportMeasurement> measurements =
+            reportMeasurementRepository.findByReportId(id);
+        return medicalExplanationService.explainReport(measurements);
     }
 
     @PostMapping("/{id}/extract-measurements")
