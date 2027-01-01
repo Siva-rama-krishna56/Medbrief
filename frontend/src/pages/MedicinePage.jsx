@@ -405,14 +405,14 @@ export default function MedicinePage() {
                            Times: {medicine.reminderTimes} · {formatDate(medicine.startDate)}
                            {medicine.endDate ? ` → ${formatDate(medicine.endDate)}` : ' → ongoing'}
                          </p>
-                         {medicine.familyMemberId && (
-                           <span className="badge badge-soft" style={{ marginTop: '0.25rem' }}>
-                             {familyMembers.find((m) => m.id === medicine.familyMemberId)?.fullName || 'Member'}
-                           </span>
-                         )}
+{medicine.familyMemberId && (
+                            <span className="member-pill">
+                              {familyMembers.find((m) => m.id === medicine.familyMemberId)?.fullName || 'Member'}
+                            </span>
+                          )}
                       </div>
                       <div className="item-actions">
-                        <span className={medicine.active ? 'badge badge-success' : 'badge badge-gray'}>
+                        <span className={medicine.active ? 'status-pill status-active' : 'status-pill status-admin'}>
                           {medicine.active ? 'Active' : 'Inactive'}
                         </span>
                         <button

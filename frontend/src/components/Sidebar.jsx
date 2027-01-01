@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -44,7 +45,8 @@ const Icons = {
 };
 
 export default function Sidebar() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [collapsed, setCollapsed] = useState(false);
 
   const initials = (user?.fullName || user?.email || 'U')
     .split(' ')
@@ -54,8 +56,17 @@ export default function Sidebar() {
     .toUpperCase();
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-brand">
+        <button
+          type="button"
+          className="sidebar-collapse"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand' : 'Collapse'}
+        >
+          {collapsed ? '›' : '‹'}
+        </button>
         <div className="sidebar-brand-mark" aria-hidden="true">
           ✚
         </div>
@@ -134,6 +145,9 @@ export default function Sidebar() {
             <span className="sidebar-user-email">{user?.email || ''}</span>
           </div>
         </div>
+        <button type="button" className="sidebar-signout" onClick={logout}>
+          Sign out
+        </button>
       </div>
     </aside>
   );

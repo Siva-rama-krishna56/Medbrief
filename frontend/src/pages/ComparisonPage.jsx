@@ -19,15 +19,19 @@ export default function ComparisonPage() {
   const [comparisons, setComparisons] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [familyMembers, setFamilyMembers] = useState([]);
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
 
   useEffect(() => {
     loadComparison();
+    loadFamilyMembers();
   }, []);
 
-  const loadComparison = async () => {
+  const loadComparison = async (memberId) => {
     setLoading(true);
     try {
-      const res = await api.get('/comparison');
+      const params = memberId ? { params: { familyMemberId: memberId } } : {};
+      const res = await api.get('/comparison', params);
       setComparisons(res.data);
       setError('');
     } catch (err) {
@@ -35,6 +39,30 @@ export default function ComparisonPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadFamilyMembers = async () => {
+    try {
+      const famRes = await api.get('/families');
+      const fams = famRes.data || [];
+      const allMembers = [];
+      for (const fam of fams) {
+        try {
+          const memRes = await api.get(`/families/${fam.id}/members`);
+          for (const m of memRes.data || []) {
+            allMembers.push({ ...m, familyName: fam.name });
+          }
+        } catch { /* ignore */ }
+      }
+      setFamilyMembers(allMembers);
+    } catch { /* ignore */ }
+  };
+
+  const handleMemberFilterChange = (e) => {
+    const val = e.target.value;
+    const memberId = val === 'all' ? null : Number(val);
+    setSelectedMemberId(memberId);
+    loadComparison(memberId);
   };
 
   const formatDateShort = (value) => {
@@ -72,10 +100,39 @@ export default function ComparisonPage() {
                   Each test shows all readings across reports, flagged against reference ranges.
                 </p>
               </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={loadComparison}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => loadComparison(selectedMemberId)}>
                 Refresh
               </button>
+             {familyMembers.length > 0 && (
+               <div style={{ marginTop: '0.5rem' }}>
+                 <label className="form-label" style={{ display: 'inline-block', marginRight: '0.5rem' }}>Filter by member:</label>
+                 <select className="form-select" value={selectedMemberId || 'all'} onChange={handleMemberFilterChange} style={{ width: 'auto', display: 'inline-block' }}>
+                   <option value="all">All members</option>
+                   {familyMembers.map((m) => (
+                     <option key={m.id} value={m.id}>{m.fullName} ({m.familyName})</option>
+                   ))}
+                 </select>
+               </div>
+             )}
             </div>
+            {selectedMemberId && (() => {
+              const member = familyMembers.find((m) => m.id === selectedMemberId);
+              if (!member) return null;
+              return (
+                <div className="comparison-patient-strip">
+                  <div className="member-avatar bg-slate" aria-hidden="true">
+                    {(member.fullName || '?').split(' ').map((p) => p.charAt(0)).slice(0, 2).join('').toUpperCase()}
+                  </div>
+                  <div className="comparison-patient-info">
+                    <div className="comparison-patient-name">{member.fullName}</div>
+                    <div className="comparison-patient-meta">
+                      {member.relation || '—'} · {member.familyName || '—'} · ID #{member.id}
+                    </div>
+                  </div>
+                  <span className="badge badge-teal">Filtered</span>
+                </div>
+              );
+            })()}
             <div className="card-body">
               {loading ? (
                 <p className="muted">Loading comparison...</p>

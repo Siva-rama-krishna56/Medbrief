@@ -40,6 +40,7 @@ export default function FollowUpsPage() {
 
   const [familyMembers, setFamilyMembers] = useState([]);
   const [uploadMemberId, setUploadMemberId] = useState(null);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     loadData();
@@ -259,13 +260,21 @@ export default function FollowUpsPage() {
                   {pending.map((f) => (
                     <div key={f.id} className="followup-item">
                       <div className="followup-item-info">
-                        <p className="followup-item-name">{f.title}</p>
+                        <p className="followup-item-name" style={{ color: '#1f2937' }}>{f.title}</p>
                         <p className="followup-item-meta">
                           {f.type ? `${f.type} · ` : ''}{formatDateShort(f.dueDate)} · {f.description || '—'}
                         </p>
                       </div>
                       <div className="item-actions">
-                        <span className={statusBadge(f.status)}>{f.status}</span>
+                        <span
+                          className={`status-pill ${
+                            f.status === 'COMPLETED' ? 'status-completed'
+                            : (f.dueDate && String(f.dueDate) < todayISO) ? 'status-overdue'
+                            : 'status-pending'
+                          }`}
+                        >
+                          {f.status === 'COMPLETED' ? 'Completed' : (f.dueDate && String(f.dueDate) < todayISO) ? 'Overdue' : 'Pending'}
+                        </span>
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -303,13 +312,21 @@ export default function FollowUpsPage() {
                   {followups.map((f) => (
                     <div key={f.id} className="followup-item">
                       <div className="followup-item-info">
-                        <p className="followup-item-name">{f.title}</p>
+                        <p className="followup-item-name" style={{ color: '#1f2937' }}>{f.title}</p>
                         <p className="followup-item-meta">
                           {f.type ? `${f.type} · ` : ''}{formatDateShort(f.dueDate)} · {f.description || '—'}
                         </p>
                       </div>
                       <div className="item-actions">
-                        <span className={statusBadge(f.status)}>{f.status}</span>
+                        <span
+                          className={`status-pill ${
+                            f.status === 'COMPLETED' ? 'status-completed'
+                            : (f.dueDate && String(f.dueDate) < todayISO) ? 'status-overdue'
+                            : 'status-pending'
+                          }`}
+                        >
+                          {f.status === 'COMPLETED' ? 'Completed' : (f.dueDate && String(f.dueDate) < todayISO) ? 'Overdue' : 'Pending'}
+                        </span>
                         <button
                           type="button"
                           className={`btn btn-sm ${f.status === 'COMPLETED' ? 'btn-secondary' : 'btn-secondary'}`}

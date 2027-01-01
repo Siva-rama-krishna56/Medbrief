@@ -5,6 +5,7 @@ import com.medbrief.security.CurrentUserAccessor;
 import com.medbrief.service.ReportMeasurementService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -23,7 +24,7 @@ public class ComparisonController {
     }
 
     @GetMapping
-    public List<MeasurementComparison> comparison() {
-        return measurementService.compare(currentUser.getUserId());
+    public List<MeasurementComparison> comparison(@RequestParam(required = false) Long familyMemberId) {
+        return measurementService.compare(currentUser.getUserId(), familyMemberId);
     }
 }

@@ -280,7 +280,10 @@ export default function FamilyProfiles() {
                   <div className="card card-flat" style={{ padding: '1.25rem' }}>
                     <h3 className="card-title mb-2">Member details</h3>
                     {members.length === 0 ? (
-                      <p className="muted">No members yet. Add your first family member above.</p>
+                      <div className="empty-state" style={{ padding: '1.5rem' }}>
+                        <div className="empty-state-icon" aria-hidden="true">👥</div>
+                        <p className="empty-state-text mb-0">No members yet. Add your first family member above.</p>
+                      </div>
                     ) : (
                       <p className="muted mb-0">
                         {members.length} {members.length === 1 ? 'member' : 'members'} in this family.
@@ -289,56 +292,59 @@ export default function FamilyProfiles() {
                   </div>
                 </div>
 
-                <div className="member-table-wrap">
-                  <table className="member-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Relation</th>
-                        <th scope="col">Role</th>
-                        <th scope="col">Email</th>
-                        <th scope="col" style={{ width: '100px' }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {members.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="text-center muted" style={{ padding: '1.5rem' }}>
-                            No members yet. Add your first family member above.
-                          </td>
-                        </tr>
-                      ) : (
-                        members.map((member) => (
-                          <tr key={member.id}>
-                            <td className="member-name">{member.fullName}</td>
-                            <td>{member.relation}</td>
-                            <td>
-                              <span className="badge badge-blue">{member.roleInFamily}</span>
-                            </td>
-                            <td>{member.email || '—'}</td>
-                            <td>
-                              {member.roleInFamily !== 'HEAD' ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-danger btn-sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteMember(member.userId);
-                                  }}
-                                >
-                                  Delete
-                                </button>
-                              ) : (
-                                <span className="text-muted" style={{ fontSize: '0.8rem' }}>
-                                  Head
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                <div className="member-grid">
+                  {members.length === 0 ? (
+                    <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+                      <div className="empty-state-icon" aria-hidden="true">👥</div>
+                      <div className="empty-state-title">No members yet</div>
+                      <p className="empty-state-text">Add your first family member to start managing health records together.</p>
+                    </div>
+                  ) : (
+                    members.map((member) => {
+                      const initials = (member.fullName || '?')
+                        .split(' ')
+                        .map((p) => p.charAt(0))
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase();
+                      const roleClass =
+                        member.roleInFamily === 'HEAD' ? 'bg-slate'
+                        : member.roleInFamily === 'CHILD' ? 'bg-blue'
+                        : member.roleInFamily === 'SPOUSE' ? 'bg-amber'
+                        : 'bg-slate';
+                      return (
+                        <div key={member.id} className="member-grid-item">
+                          <div className={`member-avatar ${roleClass}`} aria-hidden="true">
+                            {initials}
+                          </div>
+                          <div className="min-width-0 flex-1">
+                            <p className="member-name mb-0">{member.fullName}</p>
+                            <p className="member-meta mb-0">
+                              {member.relation || '—'} · {member.roleInFamily || '—'}
+                            </p>
+                            {member.email && <p className="member-meta mb-0">{member.email}</p>}
+                          </div>
+                          <div className="flex-col items-center">
+                            <span className="badge badge-blue">{member.roleInFamily || '—'}</span>
+                            {member.roleInFamily !== 'HEAD' ? (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteMember(member.userId);
+                                }}
+                              >
+                                Delete
+                              </button>
+                            ) : (
+                              <span className="text-muted" style={{ fontSize: '0.75rem' }}>Head</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             </section>

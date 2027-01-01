@@ -70,8 +70,18 @@ public class ReportMeasurementService {
             .toList();
     }
 
-    public List<MeasurementComparison> compare(Long patientId) {
+    public List<MeasurementComparison> compare(Long patientId, Long familyMemberId) {
         List<ReportMeasurement> all = measurementRepository.findByPatientIdOrderByTestDateAsc(patientId);
+
+        if (familyMemberId != null) {
+            // keep only measurements whose report is linked to the selected family member
+            all = all.stream().filter(m -> {
+                if (m.getReportId() == null) return false;
+                return reportRepository.findById(m.getReportId())
+                    .map(r -> familyMemberId.equals(r.getFamilyMemberId()))
+                    .orElse(false);
+            }).toList();
+        }
 
         Map<String, List<ReportMeasurement>> byTest = all.stream()
             .collect(Collectors.groupingBy(ReportMeasurement::getTestName));

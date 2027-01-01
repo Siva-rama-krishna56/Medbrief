@@ -326,17 +326,32 @@ export default function ReportsPage() {
             </div>
             <div className="card-body">
               <form onSubmit={handleUpload} className="form">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="report-file">
-                    Report file
-                  </label>
-                  <input
-                    id="report-file"
-                    type="file"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    className="file-input"
-                  />
-                 </div>
+<div className="form-group">
+                    <label className="form-label" htmlFor="report-file">
+                      Report file
+                    </label>
+                    <label className={`dropzone ${file ? 'has-file' : ''}`}>
+                      <input
+                        id="report-file"
+                        type="file"
+                        onChange={(e) => setFile(e.target.files?.[0] || null)}
+                        className="file-input"
+                        style={{ display: 'none' }}
+                      />
+                      <div className="dropzone-icon" aria-hidden="true">📄</div>
+                      <div className="dropzone-title">
+                        {file ? file.name : 'Click to choose a report file'}
+                      </div>
+                      <div className="dropzone-hint">
+                        {file ? 'Click the file name to change it, or press the button below.' : 'PDF or image · up to 25 MB'}
+                      </div>
+                      {file && (
+                        <span className="dropzone-file">
+                          ✔ Selected
+                        </span>
+                      )}
+                    </label>
+                  </div>
                  {familyMembers.length > 0 && (
                    <div className="form-group">
                      <label className="form-label" htmlFor="upload-member">
@@ -412,16 +427,28 @@ export default function ReportsPage() {
                          <p className="report-item-meta">
                            {report.fileType || 'file'} · Uploaded {formatDate(report.uploadedAt)}
                          </p>
-                         {report.familyMemberId && (
-                           <span className="badge badge-soft" style={{ marginTop: '0.25rem' }}>
-                             {familyMembers.find((m) => m.id === report.familyMemberId)?.fullName || 'Member'}
-                           </span>
-                         )}
+{report.familyMemberId && (
+                            <span className="member-pill">
+                              {familyMembers.find((m) => m.id === report.familyMemberId)?.fullName || 'Member'}
+                            </span>
+                          )}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <span className={statusBadge(report.uploadStatus)}>
                           {report.uploadStatus || 'UPLOADED'}
                         </span>
+                        {selectedReportId === report.id && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleExtract();
+                            }}
+                          >
+                            {extracting ? 'Extracting...' : 'Auto-Extract'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
